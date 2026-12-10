@@ -1,0 +1,16 @@
+# Render.com 部署配置（免费方案）
+# 用法：把本仓库推到 GitHub → 在 Render 里 New → Blueprint → 选这个仓库 → 自动部署
+# 得到形如 https://earth-online-xxxx.onrender.com 的公网地址，任何人可访问
+services:
+  - type: web
+    name: earth-online
+    runtime: node
+    plan: free
+    region: singapore          # 离国内近一点；也可改 oregon / frankfurt
+    buildCommand: npm install --omit=dev
+    startCommand: node server.cjs
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

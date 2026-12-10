@@ -1,0 +1,16 @@
+{
+  "name": "earth-online-boardgame",
+  "version": "1.0.0",
+  "description": "地球Online 桌游网页版（含房间联机服务，零依赖）",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "dev": "node server.cjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["boardgame", "multiplayer", "websocket"],
+  "license": "MIT",
+  "private": true
+}

@@ -1,0 +1,7 @@
+# 忽略
+node_modules/
+*.log
+_hidden-start.vbs
+.DS_Store
+Thumbs.db
+.vscode/
