@@ -196,7 +196,8 @@
 <div class="sub">走完人生跑道 · 综合评分最高者获胜 · 12 回合　
    <button class="btn small" id="rulesBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">📖 规则</button>
    <button class="btn small" id="muteBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🔊</button>
-   <button class="btn small" id="netBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🌐 联机</button></div>
+   <button class="btn small" id="netBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🌐 联机</button>
+   <button class="btn small" id="boardBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🏆 榜单</button></div>
 
 <div class="wrap">
   <div id="board"></div>
@@ -2853,12 +2854,13 @@ function afterTurnFx(p){
 
 const S = {
   players: [], cur: 0, phase: 'idle', pending: null,
-  drawn: null, busy: false, turnCount: 0,
+  drawn: null, busy: false, turnCount: 0, ended: false,
 };
 
 const $ = id => document.getElementById(id);
 $('rulesBtn').onclick = () => showRules(true);
 $('netBtn').onclick = () => showNetMenu();
+$('boardBtn').onclick = () => showBoard();
 $('muteBtn').onclick = () => {
   muted = !muted;
   localStorage.setItem('gop-mute', muted ? '1' : '0');
@@ -2970,7 +2972,8 @@ function startGame(talentKey){
     newPlayer('小明', true, 'juanw', colors[1]),
     newPlayer('阿花', true, 'foxi', colors[2]),
   ];
-  S.cur = 0; S.phase = 'idle'; S.turnCount = 0; S.busy = false;
+  S.cur = 0; S.phase = 'idle'; S.turnCount = 0; S.busy = false; S.ended = false;
+  clearSave();
   elLog.innerHTML = '';
   renderBoard(); renderTokens(); renderPlayers();
   log(`游戏开始！你的天赋：${TALENTS[talentKey].name}`, 'hl');
@@ -2998,6 +3001,7 @@ function beginTurn(){
     elActions.innerHTML = `<button class="btn primary" id="rollBtn">🎲 掷骰前进</button>`;
     $('rollBtn').onclick = playerRoll;
     renderShop();
+    saveGame();
   }
 }
 
@@ -3236,6 +3240,8 @@ function nextPlayer(){
 }
 
 function endGame(){
+  if (S.ended) return;
+  S.ended = true;
   sfxWin();
   const ranked = [...S.players].sort((a, b) => scoreOf(b) - scoreOf(a));
   const winner = ranked[0];
@@ -3248,9 +3254,16 @@ function endGame(){
       <div style="font-size:11px;color:#8b9aa8;padding:2px 0 8px">
       成就 ${p.ach} ＋ 财富 ${p.money}÷5＝${(p.money*W.money).toFixed(1)} ＋ 健康 ${p.hp}×${W.hp}＝${(p.hp*W.hp).toFixed(1)} ＋ 理智 ${p.san}×${W.san}＝${(p.san*W.san).toFixed(1)}</div>`;
   });
-  html += `<button class="btn primary" style="width:100%;margin-top:14px" onclick="location.reload()">再来一局</button>`;
+  clearSave();
+  const me = S.players[0];
+  if (me) addScore(me, ranked, ranked[0] === me);
+  html += `<div class="row" style="margin-top:14px">
+    <button class="btn primary" style="flex:1" onclick="location.reload()">再来一局</button>
+    <button class="btn" id="endBoard">🏆 榜单</button></div>`;
   $('modalBox').innerHTML = html;
   $('modal').classList.remove('hidden');
+  const eb = $('endBoard');
+  if (eb) eb.onclick = () => showBoard();
   elActions.innerHTML = '<div style="font-size:12px;color:var(--dim)">本局结束</div>';
 }
 
@@ -3643,6 +3656,162 @@ function beginTurnIfNeeded(){
   if (NET.remoteSeats.has(S.cur) && !S.pending) beginTurn();
 }
 
+/* ─── 存档与排行榜（全部存在浏览器本地） ─── */
+const SAVE_KEY = 'gop-save-v1';
+const BOARD_KEY = 'gop-board-v1';
+
+function snapshot(){
+  return {
+    v: 1,
+    at: Date.now(),
+    turn: S.turnCount,
+    cur: S.cur,
+    logs: NET.logs.slice(-120),
+    players: S.players.map((p) => ({
+      name: p.name, color: p.color, talent: p.talent, isAI: p.isAI,
+      hp: p.hp, san: p.san, money: p.money, ach: p.ach,
+      pos: p.pos, step: p.step, laps: p.laps, retired: p.retired, skip: p.skip,
+      immune: p.immune, sanStreak: p.sanStreak, achGains: p.achGains,
+      ms: p.ms, achBought: p.achBought, lastAction: p.lastAction,
+    })),
+  };
+}
+
+function saveGame(){
+  // 只在对局进行中、且轮到真人做决定时存（避免半张卡的状态）
+  if (!S.players.length) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) {}
+}
+
+function loadSave(){
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || s.v !== 1 || !Array.isArray(s.players) || !s.players.length) return null;
+    return s;
+  } catch (e) { return null; }
+}
+
+function clearSave(){
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+
+function resumeGame(s){
+  S.players = s.players.map((p) => ({ ...p, ms: p.ms || {} }));
+  S.cur = s.cur || 0;
+  S.turnCount = s.turn || 0;
+  NET.logs = s.logs || [];
+  S.pending = null;
+  S.busy = false;
+  elLog.innerHTML = '';
+  NET.logs.forEach((l) => {
+    const d = document.createElement('div');
+    if (l.kind) d.className = l.kind;
+    d.textContent = l.text;
+    elLog.appendChild(d);
+  });
+  renderPlayers(); renderTokens();
+  log('（已读档，继续上局）', 'hl');
+  beginTurn();
+}
+
+function saveInfo(){
+  const s = loadSave();
+  if (!s) return '';
+  const me = s.players[0] || {};
+  const d = new Date(s.at);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${me.name || '你'} · 第 ${Math.min(2, (me.laps || 0) + 1)} 圈第 ${(me.pos || 0) + 1} 格 · ${hh}:${mm} 存`;
+}
+
+/* ── 排行榜 ── */
+function readBoard(){
+  try {
+    const raw = localStorage.getItem(BOARD_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+
+function addScore(p, ranked, win){
+  try {
+    const board = readBoard();
+    board.push({
+      name: p.name || '你',
+      score: Number(scoreOf(p).toFixed(1)),
+      talent: p.talent,
+      hp: p.hp, san: p.san, money: p.money, ach: p.ach,
+      win: !!win,
+      rank: ranked.indexOf(p) + 1,
+      at: Date.now(),
+    });
+    board.sort((a, b) => b.score - a.score);
+    localStorage.setItem(BOARD_KEY, JSON.stringify(board.slice(0, 20)));
+  } catch (e) {}
+}
+
+function showBoard(){
+  const board = readBoard();
+  let html = `<h2>🏆 排行榜</h2>`;
+  if (!board.length){
+    html += `<p>还没有记录。打完一局就会自动记下来。</p>
+      <button class="btn" style="width:100%;margin-top:8px" id="boardClose">关闭</button>`;
+  } else {
+    const best = board[0].score;
+    html += `<p style="margin-bottom:10px">本机前 20 名（最高 ${best} 分）</p>`;
+    board.forEach((r, i) => {
+      const t = (TALENTS[r.talent] || {}).name || '';
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+      const d = new Date(r.at);
+      const ds = `${d.getMonth() + 1}/${d.getDate()}`;
+      html += `<div class="scoreline" style="align-items:center">
+        <span>${medal} <b>${r.name}</b>${r.win ? ' 👑' : ''}
+          <span class="tag dim">${t}</span></span>
+        <span><b style="color:#e0b84f">${r.score}</b> <span style="color:#5c6b78;font-size:11px">${ds}</span></span>
+      </div>`;
+    });
+    html += `<div class="row" style="margin-top:14px">
+      <button class="btn primary" style="flex:1" id="boardClose">关闭</button>
+      <button class="btn small" id="boardClear" style="color:#e0625f">清空</button>
+    </div>`;
+  }
+  $('modalBox').innerHTML = html;
+  $('modal').classList.remove('hidden');
+  const close = $('boardClose');
+  if (close) close.onclick = () => $('modal').classList.add('hidden');
+  const clr = $('boardClear');
+  if (clr) clr.onclick = () => {
+    if (!confirm('确定清空排行榜？清空后无法恢复。')) return;
+    try { localStorage.removeItem(BOARD_KEY); } catch (e) {}
+    showBoard();
+  };
+}
+
+/* ── 开场：有存档就问要不要继续 ── */
+function askResume(){
+  const s = loadSave();
+  if (!s) { showRules(false); return; }
+  const me = s.players[0] || {};
+  $('modalBox').innerHTML = `
+    <h2>📂 发现上一局</h2>
+    <p>${me.name || '你'} · 第 ${Math.min(2, (me.laps || 0) + 1)} 圈第 ${(me.pos || 0) + 1} 格 ·
+       成就 ${me.ach || 0} · 财富 ${me.money || 0}</p>
+    <button class="btn primary" id="resumeYes" style="width:100%;margin:6px 0">继续上一局</button>
+    <button class="btn" id="resumeNo" style="width:100%;margin:6px 0">重新开一局</button>
+    <button class="btn small" id="resumeBoard" style="width:100%;margin-top:6px">🏆 先看看排行榜</button>`;
+  $('modal').classList.remove('hidden');
+  $('resumeYes').onclick = () => { $('modal').classList.add('hidden'); resumeGame(s); };
+  $('resumeNo').onclick = () => {
+    if (!confirm('放弃上一局的进度，重新开始？')) return;
+    clearSave();
+    $('modal').classList.add('hidden');
+    showRules(false);
+  };
+  $('resumeBoard').onclick = () => showBoard();
+}
+
 /* ─── P2P 直连（WebRTC + PeerJS 公共信令，无需自建服务器） ─── */
 const P2P = { peer: null, conns: new Map(), hostConn: null, code: '' };
 
@@ -3857,9 +4026,10 @@ renderBoard();
 (function autoJoin(){
   const qs = new URLSearchParams(location.search);
   const room = qs.get('room');
-  if (!room || !/^\d{4}$/.test(room)) { showRules(false); return; }
+  if (!room || !/^\d{4}$/.test(room)) { askResume(); return; }
   const mode = qs.get('mode') === 'p2p' ? 'p2p' : 'ws';
   const nick = localStorage.getItem('gop-nick') || '玩家';
+  window.__joiningRoom = true;
   $('modal').classList.add('hidden');
   renderCenter('🌐 正在进入房间 ' + room + '…');
   elActions.innerHTML = '<div style="font-size:12px;color:var(--dim)">正在进入房间…</div>';
