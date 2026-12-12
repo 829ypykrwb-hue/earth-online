@@ -2809,40 +2809,43 @@ function gradeOf(score){
   return { g: 'C', color: '#8b9aa8' };
 }
 
-/** 称号：先看极端组合，再看最强属性，最后看天赋 */
+/** 称号：极端组合优先 → 自身最强属性 → 全场第一给"王"级称号，人人都有 */
 function titleOf(p, all){
-  const maxAch = Math.max(...all.map(x => x.ach));
-  const maxMoney = Math.max(...all.map(x => x.money));
-  const maxHp = Math.max(...all.map(x => x.hp));
-  const maxSan = Math.max(...all.map(x => x.san));
-
-  // 极端组合优先
+  // ① 极端组合
   if (p.hp <= 3 && p.san <= 3) return '社畜の末路';
-  if (p.money >= 60 && p.ach <= 10) return '有钱但空虚';
   if (p.hp >= 10 && p.san >= 10) return '躺平大师';
+  if (p.money >= 60 && p.ach <= 10) return '有钱但空虚';
+  if (p.ach === 0 && p.money < 20) return '无名之辈';
 
-  // 按最强属性
-  const best = Math.max(p.ach, p.money / 5, p.hp, p.san);
+  // ② 找出自己「挣得最多」的那一项（用相对初始值的增量，否则 hp/san 起步就高，永远压过成就）
+  const val = {
+    ach: p.ach * 0.6,
+    money: (p.money - 20) * 0.3,
+    hp: (p.hp - 8) * W.hp,
+    san: (p.san - 8) * W.san,
+  };
+  const top = Object.entries(val).sort((a, b) => b[1] - a[1])[0][0];
+  const raw = (k, x) => k === 'ach' ? x.ach : k === 'money' ? x.money : k === 'hp' ? x.hp : x.san;
+  const isBest = raw(top, p) >= Math.max(...all.map((x) => raw(top, x)));
 
-  if (p.ach === maxAch && p.ach > 0 && p.ach >= best){
-    if (p.talent === 'juanw') return '卷王之王';
-    if (p.talent === 'fudai') return '拼爹赢家';
-    return '人生赢家';
+  // ③ 分项称号
+  if (top === 'ach'){
+    if (isBest) return p.talent === 'juanw' ? '卷王之王' : '人生赢家';
+    return p.ach >= 12 ? '拼命三郎' : '小有所成';
   }
-  if (p.money === maxMoney && p.money / 5 >= best - 0.01){
-    if (p.talent === 'fudai') return '资本巨鳄';
-    return '白手起家';
+  if (top === 'money'){
+    if (isBest) return p.talent === 'fudai' ? '资本巨鳄' : '白手起家';
+    return p.money >= 25 ? '小金库管理员' : '月光族';
   }
-  if (p.hp === maxHp && p.hp >= best - 0.01){
-    if (p.talent === 'tieren') return '铁打的人';
-    return '养生大师';
+  if (top === 'hp'){
+    if (isBest) return p.talent === 'tieren' ? '铁打的人' : '养生大师';
+    return '惜命达人';
   }
-  if (p.san === maxSan && p.san >= best - 0.01){
-    if (p.talent === 'foxi') return '佛系隐士';
-    return '人间清醒';
+  if (top === 'san'){
+    if (isBest) return p.talent === 'foxi' ? '佛系隐士' : '人间清醒';
+    return '情绪稳定器';
   }
-  if (p.ach === 0) return '无名之辈';
-  return '普通人';
+  return '地球 Online 玩家';
 }
 /* ==================== LOGIC END ==================== */
 
