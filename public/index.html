@@ -2684,7 +2684,7 @@ function newPlayer(name, isAI, talent, color, persona){
   const p = { name, isAI, talent, color, persona: persona || null, pos:0, step:0, laps:0,
               hp:INIT.hp, san:INIT.san, money:INIT.money, ach:0,
               skip:0, immune:0, sanStreak:0, achGains:0,
-              ms:{}, achBought:0, retired:false };
+              ms:{}, achBought:0, retired:false, freeReroll:1 };
   if (talent === 'fudai') p.money += 20;
   return p;
 }
@@ -3414,17 +3414,21 @@ function renderShop(){
     const b = document.createElement('button');
     b.className = 'btn gold small';
     const left = s.max ? s.max - p.achBought : null;
-    b.textContent = `${s.label}（-${s.cost}💰）` + (left !== null ? `　剩 ${left} 次` : '');
-    b.disabled = p.money < s.cost || (s.key === 'reroll' && !S.hasPending);
+    const isFree = (s.key === 'reroll' && p.freeReroll > 0);
+    b.textContent = isFree
+      ? `${s.label}（免费 1 次）`
+      : `${s.label}（-${s.cost}💰）` + (left !== null ? `　剩 ${left} 次` : '');
+    b.disabled = (isFree ? false : p.money < s.cost) || (s.key === 'reroll' && !S.hasPending);
     b.onclick = () => {
       if (S.resolving) return;
-      if (p.money < s.cost) return;
-      p.money -= s.cost;
+      const useFree = (s.key === 'reroll' && p.freeReroll > 0);
+      if (!useFree && p.money < s.cost) return;
+      if (useFree) p.freeReroll--; else p.money -= s.cost;
       sfxCoin();
       if (s.key === 'ach2'){ p.ach += 2; p.achBought++; log(`氪金：直接 +2 成就`, 'good'); }
       if (s.key === 'reroll'){
         S.hasPending = false;
-        log(`氪金：重抽事件卡`, 'hl');
+        log(useFree ? '免费重抽事件卡' : '氪金：重抽事件卡', 'hl');
         renderShop(); renderPlayers();
         const type = S.drawn ? S.drawn.type : 'event';
         const pool = type === 'event' ? (p.laps === 0 ? CARDS_YOUTH : CARDS_MID)
@@ -3923,7 +3927,7 @@ function snapshot(){
       hp: p.hp, san: p.san, money: p.money, ach: p.ach,
       pos: p.pos, step: p.step, laps: p.laps, retired: p.retired, skip: p.skip,
       immune: p.immune, sanStreak: p.sanStreak, achGains: p.achGains,
-      ms: p.ms, achBought: p.achBought, lastAction: p.lastAction,
+      ms: p.ms, achBought: p.achBought, lastAction: p.lastAction, freeReroll: p.freeReroll,
     })),
   };
 }
@@ -4220,7 +4224,7 @@ const RULE_STEPS = [
         <tr><td>社牛</td><td>社交格效果翻倍</td></tr>
         <tr><td>富二代</td><td>初始财富 +20；前 6 次获得成就 −1</td></tr>
       </table>
-      <p><b>氪金</b>（花财富买特权）：重抽事件卡 <b>−8</b> ／ 抵消这次负面 <b>−20</b> ／ 直接 +2 成就 −10。</p>
+      <p><b>氪金</b>（花财富买特权）：重抽事件卡 <b>−8</b> ／ 抵消这次负面 <b>−20</b> ／ 直接 +2 成就 −10。<br>每局还有 <b>1 次免费重抽</b>，不用白不用。</p>
       <p class="tip">玩游戏途中想回看规则，点标题下面的「📖 规则」。</p>`
   },
 ];
