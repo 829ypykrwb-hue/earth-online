@@ -21,7 +21,7 @@
 
   /* ─── 棋盘 ─── */
   #board{
-    display:grid; grid-template-columns:repeat(6,1fr); grid-template-rows:repeat(6,1fr);
+    display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:repeat(7,1fr);
     gap:6px; width:min(92vw,620px); aspect-ratio:1/1;
     background:var(--panel); padding:10px; border-radius:16px; border:1px solid var(--line);
   }
@@ -44,7 +44,7 @@
   .tok{width:14px;height:14px;border-radius:50%;font-size:9px;display:flex;align-items:center;
        justify-content:center;color:#08131a;font-weight:700}
   #center{
-    grid-column:2/6; grid-row:2/6; background:#121a21; border-radius:12px; border:1px solid var(--line);
+    grid-column:2/7; grid-row:2/7; background:#121a21; border-radius:12px; border:1px solid var(--line);
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:10px; text-align:center;
   }
   #center .big{font-size:15px;color:#cfe3ea;letter-spacing:1px}
@@ -209,7 +209,7 @@
 <body>
 
 <h1>地 球 Online</h1>
-<div class="sub">走完人生跑道 · 综合评分最高者获胜 · 12 回合　
+<div class="sub">走完人生跑道 · 综合评分最高者获胜 · 约 14 回合　
    <button class="btn small" id="rulesBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">📖 规则</button>
    <button class="btn small" id="muteBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🔊</button>
    <button class="btn small" id="netBtn" style="min-height:auto;padding:3px 9px;font-size:11.5px">🌐 联机</button>
@@ -2566,21 +2566,25 @@ const CELLS = [
   { t:'event',   ico:'📄', nm:'事件' },
   { t:'chance',  ico:'💼', nm:'机会' },
   { t:'event',   ico:'📄', nm:'事件' },
+  { t:'event',   ico:'📄', nm:'事件' },
   { t:'rest',    ico:'☕', nm:'休息' },
   { t:'event',   ico:'📄', nm:'事件' },
   { t:'social',  ico:'👥', nm:'社交' },
   { t:'event',   ico:'📄', nm:'事件' },
+  { t:'event',   ico:'📄', nm:'事件' },
+  { t:'chance',  ico:'💼', nm:'机会' },
+  { t:'event',   ico:'📄', nm:'事件' },
+  { t:'event',   ico:'📄', nm:'事件' },
   { t:'special', ico:'🏥', nm:'医院' },
+  { t:'event',   ico:'📄', nm:'事件' },
+  { t:'social',  ico:'👥', nm:'社交' },
+  { t:'event',   ico:'📄', nm:'事件' },
+  { t:'rest',    ico:'☕', nm:'休息' },
   { t:'event',   ico:'📄', nm:'事件' },
   { t:'chance',  ico:'💼', nm:'机会' },
   { t:'event',   ico:'📄', nm:'事件' },
   { t:'global',  ico:'🌐', nm:'版本更新' },
   { t:'event',   ico:'📄', nm:'事件' },
-  { t:'rest',    ico:'☕', nm:'休息' },
-  { t:'event',   ico:'📄', nm:'事件' },
-  { t:'chance',  ico:'💼', nm:'机会' },
-  { t:'event',   ico:'📄', nm:'事件' },
-  { t:'social',  ico:'👥', nm:'社交' },
   { t:'event',   ico:'📄', nm:'事件' },
 ];
 
@@ -2710,13 +2714,21 @@ function isNegative(ef){ return evalDelta(ef) < 0; }
 /** 危机 + 里程碑，返回事件文字 */
 function afterTurn(p){
   const msgs = [];
-  if (p.hp <= 0){
-    p.hp = 3; p.money = Math.max(0, p.money - 10); p.skip = 1;
-    msgs.push({ text:`${p.name} 健康归零 → 住院：跳过 1 回合、财富 -10`, kind:'bad' });
+
+  // 岁月折旧：每 3 个自己的回合，健康 -1
+  p.own = (p.own || 0) + 1;
+  if (p.own % 3 === 0){
+    p.hp = Math.max(0, p.hp - 1);
+    msgs.push({ text:`${p.name} 岁月不饶人：健康 -1`, kind:'dim' });
   }
-  if (p.san <= 0){
-    p.san = 3; p.money = Math.max(0, p.money - 6); p.skip = 1; p.immune = 1;
-    msgs.push({ text:`${p.name} 理智归零 → 摆烂：跳过 1 回合、财富 -6`, kind:'bad' });
+
+  // 危机：跌破 3 就住院/摆烂（不再要求归零）
+  if (p.hp <= 3){
+    p.hp = 7; p.money = Math.max(0, p.money - 10); p.skip = 1;
+    msgs.push({ text:`${p.name} 身体发出警告 → 住院：跳过 1 回合、财富 -10、健康恢复到 7`, kind:'bad' });
+  } else if (p.san <= 3){
+    p.san = 7; p.money = Math.max(0, p.money - 6); p.skip = 1; p.immune = 1;
+    msgs.push({ text:`${p.name} 精神状态告急 → 摆烂：跳过 1 回合、财富 -6、理智恢复到 7`, kind:'bad' });
   }
   p.sanStreak = p.san >= 8 ? p.sanStreak + 1 : 0;
   for (const m of MILESTONES){
@@ -2978,11 +2990,11 @@ function fmt(real){
 
 /* ─── 棋盘 ─── */
 function cellCoords(i){
-  // 6x6 外圈，从左上顺时针
-  if (i < 6) return { r:0, c:i };
-  if (i < 11) return { r:i-5, c:5 };
-  if (i < 16) return { r:5, c:15-i };
-  return { r:20-i, c:0 };
+  // 7x7 外圈，从左上顺时针（共 24 格）
+  if (i < 7)  return { r:0, c:i };
+  if (i < 13) return { r:i-6, c:6 };
+  if (i < 19) return { r:6, c:18-i };
+  return { r:24-i, c:0 };
 }
 
 function renderBoard(){
@@ -3065,7 +3077,7 @@ function startGame(talentKey, playerName){
   elLog.innerHTML = '';
   renderBoard(); renderTokens(); renderPlayers();
   log(`游戏开始！你的天赋：${TALENTS[talentKey].name}`, 'hl');
-  log('目标：走完 2 圈（40 格），综合分最高者获胜。', 'hl');
+  log('目标：走完 2 圈（48 格），综合分最高者获胜。', 'hl');
   netPush();
   beginTurn();
 }
@@ -3876,12 +3888,12 @@ function showRecap(){
 }
 
 /* ─── 存档与排行榜（全部存在浏览器本地） ─── */
-const SAVE_KEY = 'gop-save-v1';
+const SAVE_KEY = 'gop-save-v2';
 const BOARD_KEY = 'gop-board-v1';
 
 function snapshot(){
   return {
-    v: 1,
+    v: 2,
     at: Date.now(),
     turn: S.turnCount,
     cur: S.cur,
@@ -3908,7 +3920,7 @@ function loadSave(){
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
     const s = JSON.parse(raw);
-    if (!s || s.v !== 1 || !Array.isArray(s.players) || !s.players.length) return null;
+    if (!s || s.v !== 2 || !Array.isArray(s.players) || !s.players.length) return null;
     return s;
   } catch (e) { return null; }
 }
@@ -4138,7 +4150,7 @@ const RULE_STEPS = [
   {
     h: '🎯 你要做什么',
     body: `
-      <p>你和 <b>3 名 AI</b> 一起走完人生跑道 <b>2 圈（40 格）</b>，50 岁退休结算，
+      <p>你和 <b>3 名 AI</b> 一起走完人生跑道 <b>2 圈（48 格）</b>，50 岁退休结算，
       <b>综合分最高者获胜</b>。一局约 12 回合。</p>
       <table class="rt">
         <tr><th>属性</th><th>初始</th><th>作用</th></tr>
@@ -4148,7 +4160,7 @@ const RULE_STEPS = [
         <tr><td>🏆 成就</td><td>0</td><td>最终评分的主来源</td></tr>
       </table>
       <div class="formula">综合分 ＝ 成就 ＋ 财富÷5 ＋ 健康×2.6 ＋ 理智×2.6</div>
-      <p class="tip">健康与理智是「乘数」——<b>卖命换成就，后期会很亏</b>。</p>`
+      <p class="tip">健康与理智是「乘数」——<b>卖命换成就，后期会很亏</b>。<br>而且<b>每 3 回合健康 -1</b>（岁月折旧），跌破 3 就要住院。</p>`
   },
   {
     h: '🗺️ 棋盘与回合',
@@ -4171,8 +4183,8 @@ const RULE_STEPS = [
     body: `
       <table class="rt">
         <tr><th>触发</th><th>后果</th></tr>
-        <tr><td>健康归零</td><td><b>住院</b>：跳过 1 回合、财富 −10、健康恢复到 3</td></tr>
-        <tr><td>理智归零</td><td><b>摆烂</b>：跳过 1 回合、财富 −6、下 1 回合免疫负面</td></tr>
+        <tr><td>健康 ≤ 3</td><td><b>住院</b>：跳过 1 回合、财富 −10、健康恢复到 7</td></tr>
+        <tr><td>理智 ≤ 3</td><td><b>摆烂</b>：跳过 1 回合、财富 −6、恢复到 7、下 1 回合免疫负面</td></tr>
       </table>
       <p><b>里程碑</b>（各发一次）：财富首次 ≥60 → 成就+3；健康满 10 → 成就+2；连续 3 回合理智 ≥8 → 成就+3。</p>
       <p class="tip">结算时按最高属性发称号彩蛋：资本巨鳄、养生大师、人间清醒、社畜の末路……</p>`
@@ -4247,7 +4259,7 @@ function showTalentPicker(){
   });
   html += `<p style="margin-top:14px">你操控 1 名玩家，另有 3 名性格不同的 AI 与你同桌：<br>
   <span style="color:#8b9aa8">克劳德（卷王型）· 大肥鱼（养生型）· 豆包（赌徒型）</span><br>
-  走完 2 圈（40 格）结算，综合分最高者获胜。</p>`;
+  走完 2 圈（48 格）结算，综合分最高者获胜。</p>`;
   $('modalBox').innerHTML = html;
   $('modal').classList.remove('hidden');
   $('modalBox').querySelectorAll('.tal').forEach(b => {
