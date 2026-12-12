@@ -2742,7 +2742,8 @@ function afterTurn(p){
 }
 
 function scoreOf(p){
-  return p.ach * W.ach + p.money * W.money + p.hp * W.hp + p.san * W.san;
+  // 财富不进结算：它就是用来花的，花不掉就白攒
+  return p.ach * W.ach + p.hp * W.hp + p.san * W.san;
 }
 
 /** 估算某选项的价值（掷骰按 50/50） */
@@ -2771,7 +2772,7 @@ function personaValue(p, opt){
   const ef = opt.ef || (opt.roll ? (opt.roll.ok || {}) : {});
   if (p.persona === 'chaser'){
     // 成就导向：成就越多的选项越香，健康损失不太当回事
-    return base + (ef.ach || 0) * 0.6 + Math.min(0, ef.hp || 0) * 1.1;
+    return base + (ef.ach || 0) * 0.1 + Math.min(0, ef.hp || 0) * 1.4;
   }
   if (p.persona === 'keeper'){
     // 保守：健康/理智损失罚，收益小额奖励；也给一点成就分
@@ -2781,7 +2782,7 @@ function personaValue(p, opt){
   }
   if (p.persona === 'gambler'){
     // 赌徒：见到掷骰就想点，钱越多越兴奋
-    return base + (opt.roll ? 1.0 : 0) + (ef.money || 0) * 0.05;
+    return base + (opt.roll ? 0.5 : 0);
   }
   return base;
 }
@@ -3069,7 +3070,7 @@ function startGame(talentKey, playerName){
     newPlayer(playerName || myName(), false, talentKey, colors[0]),
     newPlayer('克劳德', true, 'juanw',  colors[1], 'chaser'),
     newPlayer('大肥鱼', true, 'foxi',   colors[2], 'keeper'),
-    newPlayer('豆包', true, 'sheniu', colors[3], 'gambler'),
+    newPlayer('豆包', true, 'juanw', colors[3], 'gambler'),
   ];
   S.cur = 0; S.phase = 'idle'; S.turnCount = 0; S.busy = false; S.ended = false;
   S.history = [];
@@ -3369,7 +3370,7 @@ function endGame(){
         <span class="tag dim" style="color:${gradeOf(scoreOf(p)).color}">${gradeOf(scoreOf(p)).g}</span></span>
       <span><b>${scoreOf(p).toFixed(1)}</b> 分</span></div>
       <div style="font-size:11px;color:#8b9aa8;padding:2px 0 8px">
-      成就 ${p.ach} ＋ 财富 ${p.money}÷5＝${(p.money*W.money).toFixed(1)} ＋ 健康 ${p.hp}×${W.hp}＝${(p.hp*W.hp).toFixed(1)} ＋ 理智 ${p.san}×${W.san}＝${(p.san*W.san).toFixed(1)}</div>`;
+      成就 ${p.ach} ＋ 健康 ${p.hp}×${W.hp}＝${(p.hp*W.hp).toFixed(1)} ＋ 理智 ${p.san}×${W.san}＝${(p.san*W.san).toFixed(1)}<span style="color:#5c6b78">　（剩 ${p.money} 财富不计分）</span></div>`;
   });
   clearSave();
   const me = S.players[0];
@@ -3395,7 +3396,8 @@ function renderShop(){
     if (s.max && p.achBought >= s.max) return;
     const b = document.createElement('button');
     b.className = 'btn gold small';
-    b.textContent = `${s.label}（-${s.cost}💰）`;
+    const left = s.max ? s.max - p.achBought : null;
+    b.textContent = `${s.label}（-${s.cost}💰）` + (left !== null ? `　剩 ${left} 次` : '');
     b.disabled = p.money < s.cost || (s.key === 'reroll' && !S.hasPending);
     b.onclick = () => {
       if (S.resolving) return;
@@ -3862,7 +3864,7 @@ function showRecap(){
         ? '没有明显失误'
         : `第 ${worst.turn} 次【${worst.card}】${worst.chosen} <b style="color:#e0625f">−${worst.gap.toFixed(1)}</b>`}</div>
     </div>
-    <div class="recapdivider">逐次抉择　<span style="color:#4f5f6b">（健康 1 点 = ${W.hp} 分 · 理智 1 点 = ${W.san} 分 · 财富 1 点 = ${W.money} 分）</span></div>`;
+    <div class="recapdivider">逐次抉择　<span style="color:#4f5f6b">（健康 1 点 = ${W.hp} 分 · 理智 1 点 = ${W.san} 分 · 财富不计分，只用来氪金）</span></div>`;
 
   h.forEach((x) => {
     const v = verdictOf(x.gap);
@@ -4159,7 +4161,7 @@ const RULE_STEPS = [
         <tr><td>💰 财富</td><td>20</td><td>主要用来买「氪金」特权</td></tr>
         <tr><td>🏆 成就</td><td>0</td><td>最终评分的主来源</td></tr>
       </table>
-      <div class="formula">综合分 ＝ 成就 ＋ 财富÷5 ＋ 健康×2.6 ＋ 理智×2.6</div>
+      <div class="formula">综合分 ＝ 成就 ＋ 健康×2.6 ＋ 理智×2.6</div>
       <p class="tip">健康与理智是「乘数」——<b>卖命换成就，后期会很亏</b>。<br>而且<b>每 3 回合健康 -1</b>（岁月折旧），跌破 3 就要住院。</p>`
   },
   {
