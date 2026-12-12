@@ -2606,6 +2606,10 @@ const CARDS_YOUTH = [
   { n:"早八", d:"八点的课，七点五十的闹钟。", o:[{l:"起床去上课",ef:{hp:1,ach:1}},{l:"翘课继续睡",ef:{san:2,ach:-2}},{l:"起床耍起",ef:{san:2,ach:-1}}] },
   { n:"面试八股文", d:"面试官问：你最大的缺点是什么？", o:[{l:"唯一缺点是太过完美",roll:{ok:{ach:2},no:{san:-2}}},{l:"老实说缺点",ef:{san:1}},{l:"把我的彩色简历还给我",ef:{money:-10,san:2}}] },
   { n:"春招海投 200 份", d:"只接到一个电话，还是推销。", o:[{l:"继续投",ef:{hp:-1,ach:2}},{l:"躺平等秋招",ef:{san:1}},{l:"先去实习",ef:{money:8,ach:1}}] },
+  { n:"在吗", d:"深夜 11:47，一个三年没联系的同学发来两个字：「在吗」。", o:[{l:"回「在」",roll:{ok:{money:-10},no:{san:-1}}},{l:"装睡，明天再说",ef:{san:1}},{l:"回「不在」",roll:{ok:{san:2},no:{san:-1}}}] },
+  { n:"社死", d:"公司电梯里你以为只有自己，对着镜子练了个表情。门开了，CEO 站在里面。", o:[{l:"装作若无其事",roll:{ok:{ach:2},no:{san:-1}}},{l:"我不尴尬，尴尬的就是别人，继续",ef:{san:2}},{l:"低头看手机",ef:{san:1}}] },
+  { n:"期末周", d:"凌晨三点的图书馆，你和打印机四目相对，它卡纸了。", o:[{l:"通宵到天亮",ef:{hp:-2,ach:4}},{l:"今朝有酒今朝醉",ef:{san:2,ach:-2}},{l:"抄同学的",roll:{ok:{ach:1,san:1},no:{ach:-2,san:-2}}}] },
+  { n:"转发大肥鱼", d:"同学转发了一条：「转发这只大肥鱼，保你期末不挂科」。配图是一条圆滚滚的鱼。", o:[{l:"也转一个",roll:{ok:{ach:1},no:{san:-2}}},{l:"长按，删除",ef:{san:1}},{l:"回一句「这是谣言」",roll:{ok:{san:1,ach:1},no:{san:-2}}}] },
 ];
 
 const CARDS_MID = [
@@ -2625,6 +2629,7 @@ const CARDS_MID = [
   { n:"领导画的饼", d:"「明年一定给你升」。", o:[{l:"信了继续卷",ef:{ach:3,hp:-1}},{l:"表面笑嘻嘻",ef:{san:1}},{l:"当场问涨薪",roll:{ok:{money:12},no:{san:-2}}}] },
   { n:"直播抢到了", d:"9.9 包邮的空气炸锅，库存只剩 3 件。", o:[{l:"下单",ef:{money:-2,san:1}},{l:"忍住了",ef:{san:2}},{l:"狂抢一千台卖二手",roll:{ok:{money:20,san:2},no:{money:-15}}}] },
   { n:"老实赚钱很枯燥吧", d:"群里突然有人发了张收益截图，往下拉还有第三张。", o:[{l:"梭一把",roll:{ok:{money:100,san:-2},no:{money:-40,san:-4}},at:5},{l:"划走，不看",ef:{san:1}},{l:"截图存起来，等他亏",ef:{san:1,ach:1}}] },
+  { n:"猫把周报删了", d:"你打开电脑，屏幕上只剩三个字：未保存。猫在键盘上坐着，表情很无辜。", o:[{l:"重新写一遍",ef:{hp:-1,ach:2}},{l:"告诉领导：周报被猫删掉了",roll:{ok:{ach:1},no:{san:-2}}},{l:"交了个空文档上去",roll:{ok:{san:2},no:{san:-3}}}] },
 ];
 
 const CARDS_CHANCE = [
@@ -2652,6 +2657,7 @@ const CARDS_GLOBAL = [
   { n:"大环境不好", d:"招聘冻结、预算砍半，人人都在收缩。", o:[{l:"全体结算",ef:{money:-6,ach:-1}}], special:'bigMoneyBonus' },
   { n:"朋友圈集体焦虑", d:"所有人都在晒，也都在累。", o:[{l:"全体结算",ef:{san:-1}}], special:'restImmune' },
   { n:"五一调休", d:"连上六天班，换三天假。", o:[{ l:"全体结算", ef:{hp:-1,san:-2} }] },
+  { n:"鼠鼠我啊", d:"一夜之间，所有人都在自嘲。「鼠鼠我啊，是真的什么都没有。」", special:"lowestAch", o:[{ l:"全体结算", ef:{san:1} }] },
 ];
 
 const MILESTONES = [
@@ -3308,6 +3314,8 @@ function doGlobal(p){
   const card = CARDS_GLOBAL[Math.floor(Math.random() * CARDS_GLOBAL.length)];
   log(`🌐 版本更新：${card.n} —— ${card.d}`, 'hl');
   const ef = card.o[0].ef || {};
+  const aliveAch = S.players.filter(x => !x.retired).map(x => x.ach);
+  const lowestAch = aliveAch.length ? Math.min(...aliveAch) : 0;
 
   S.players.forEach(q => {
     if (q.retired) return;
@@ -3322,6 +3330,7 @@ function doGlobal(p){
     if (card.special === 'lap2Bonus' && q.laps >= 1) e.ach = 2;
     if (card.special === 'restImmune' && q.lastAction === 'rest') e = {};
     if (card.special === 'bigMoneyBonus' && q.money >= 40) e = { money: -6, ach: 0 };
+    if (card.special === 'lowestAch' && q.ach === lowestAch) e.san = (e.san || 0) + 2;
 
     let real;
     if (card.o[0].roll){
