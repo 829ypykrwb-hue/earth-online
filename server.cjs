@@ -91,6 +91,73 @@ function broadcast(room, obj, except){
   for (const c of room.clients) if (c !== except) send(c.socket, obj);
 }
 
+/* ───────── 共享排行榜（内存 + 落盘 board.json） ───────── */
+const BOARD_FILE = path.join(__dirname, 'board.json');
+const BOARD_MAX = 200;      // 最多存 200 条
+const BOARD_SHOW = 20;      // 只返回前 20
+let boardData = [];
+try {
+  const raw = fs.readFileSync(BOARD_FILE, 'utf8');
+  const arr = JSON.parse(raw);
+  if (Array.isArray(arr)) boardData = arr;
+} catch (e) { boardData = []; }
+let boardDirty = false;
+let boardTimer = setInterval(() => {
+  if (!boardDirty) return;
+  try { fs.writeFileSync(BOARD_FILE, JSON.stringify(boardData)); boardDirty = false; } catch (e) {}
+}, 5000);
+if (boardTimer.unref) boardTimer.unref();
+
+function boardTop(){
+  return boardData
+    .slice()
+    .sort((a, b) => b.score - a.score)
+    .slice(0, BOARD_SHOW);
+}
+
+function cleanStr(v, max){
+  if (typeof v !== 'string') return '';
+  return v.replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
+}
+
+function addBoardEntry(body){
+  const name = cleanStr(body.name, 16) || '无名玩家';
+  const score = Number(body.score);
+  if (!Number.isFinite(score) || score < 0 || score > 2000) return { error: '分数不合法' };
+  const entry = {
+    name,
+    score: Math.round(score * 10) / 10,
+    title: cleanStr(body.title, 24),
+    talent: cleanStr(body.talent, 12),
+    grade: ['S', 'A', 'B', 'C'].includes(body.grade) ? body.grade : 'C',
+    win: !!body.win,
+    at: Date.now(),
+  };
+  // 3 秒内同名同分视作重复提交
+  const dup = boardData.some((b) => b.name === entry.name && b.score === entry.score && Date.now() - b.at < 3000);
+  if (dup) return { dup: true };
+  boardData.push(entry);
+  boardData.sort((a, b) => b.score - a.score);
+  if (boardData.length > BOARD_MAX) boardData.length = BOARD_MAX;
+  boardDirty = true;
+  return { entry };
+}
+
+function readJsonBody(req, cb){
+  let buf = '';
+  let tooBig = false;
+  req.on('data', (c) => {
+    if (tooBig) return;
+    buf += c;
+    if (buf.length > 8192){ tooBig = true; buf = ''; }
+  });
+  req.on('end', () => {
+    if (tooBig) return cb(new Error('请求体过大'));
+    try { cb(null, buf ? JSON.parse(buf) : {}); }
+    catch (e) { cb(new Error('JSON 解析失败')); }
+  });
+}
+
 /* ───────── HTTP：静态文件 ───────── */
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
@@ -98,6 +165,36 @@ const server = http.createServer((req, res) => {
   if (url === '/healthz'){
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, uptime: Math.floor(process.uptime()) }));
+    return;
+  }
+
+  // 共享排行榜
+  if (url === '/api/board'){
+    if (req.method === 'GET'){
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ ok: true, total: boardData.length, list: boardTop() }));
+      return;
+    }
+    if (req.method === 'POST'){
+      readJsonBody(req, (err, body) => {
+        if (err){
+          res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, error: err.message }));
+          return;
+        }
+        const r = addBoardEntry(body || {});
+        if (r.error){
+          res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, error: r.error }));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ ok: true, dup: !!r.dup, total: boardData.length, list: boardTop() }));
+      });
+      return;
+    }
+    res.writeHead(405, { 'content-type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, error: 'method not allowed' }));
     return;
   }
 

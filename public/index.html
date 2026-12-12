@@ -3940,6 +3940,8 @@ function showRecap(){
 /* ─── 存档与排行榜（全部存在浏览器本地） ─── */
 const SAVE_KEY = 'gop-save-v2';
 const BOARD_KEY = 'gop-board-v2';
+// 从 http(s) 打开（也就是跑了 server.cjs）时，用服务器上的共享榜
+const SHARED = location.protocol === 'http:' || location.protocol === 'https:';
 
 function snapshot(){
   return {
@@ -4035,36 +4037,77 @@ function addScore(p, ranked, win){
     board.sort((a, b) => b.score - a.score);
     localStorage.setItem(BOARD_KEY, JSON.stringify(board.slice(0, 20)));
   } catch (e) {}
+
+  // 共享榜：异步上报，失败不影响本地
+  if (SHARED){
+    try {
+      fetch('/api/board', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          name: p.name || '你',
+          score: Number(scoreOf(p).toFixed(1)),
+          title: titleOf(p, S.players),
+          talent: p.talent,
+          grade: gradeOf(scoreOf(p)).g,
+          win: !!win,
+        }),
+        keepalive: true,
+      }).catch(() => {});
+    } catch (e) {}
+  }
 }
 
 function showBoard(){
-  const board = readBoard();
-  let html = `<h2>🏆 排行榜</h2>`;
-  if (!board.length){
+  if (SHARED){
+    fetch('/api/board', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d && d.ok && Array.isArray(d.list)) renderBoardModal(d.list, d.total, true);
+        else renderBoardModal(readBoard(), 0, false);
+      })
+      .catch(() => renderBoardModal(readBoard(), 0, false));
+    return;
+  }
+  renderBoardModal(readBoard(), 0, false);
+}
+
+function renderBoardModal(rows, total, shared){
+  let html = `<h2>🏆 排行榜${shared ? ' 🌐' : ''}</h2>`;
+  if (!rows.length){
     html += `<p>还没有记录。打完一局就会自动记下来。</p>
       <button class="btn" style="width:100%;margin-top:8px" id="boardClose">关闭</button>`;
-  } else {
-    const best = board[0].score;
-    html += `<p style="margin-bottom:10px">本机前 20 名（最高 ${best} 分）</p>`;
-    board.forEach((r, i) => {
-      const t = (TALENTS[r.talent] || {}).name || '';
-      const title = r.title || t;
-      const g = gradeOf(r.score);
-      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
-      const d = new Date(r.at);
-      const ds = `${d.getMonth() + 1}/${d.getDate()}`;
-      html += `<div class="scoreline" style="align-items:center">
-        <span>${medal} <b>${r.name}</b>${r.win ? ' 👑' : ''}
-          <span class="tag dim" style="color:${g.color}">${g.g}</span>
-          <span class="tag dim">${title}</span></span>
-        <span><b style="color:#e0b84f">${r.score}</b> <span style="color:#5c6b78;font-size:11px">${ds}</span></span>
-      </div>
-      ${TITLE_DESC[title] ? `<div class="tdesc">${TITLE_DESC[title]}</div>` : ''}`;
-    });
-    html += `<div class="row" style="margin-top:14px">
-      <button class="btn primary" style="flex:1" id="boardClose">关闭</button>
-      <button class="btn small" id="boardClear" style="color:#e0625f">清空</button>
-    </div>`;
+    $('modalBox').innerHTML = html;
+    $('modal').classList.remove('hidden');
+    $('boardClose').onclick = () => $('modal').classList.add('hidden');
+    return;
+  }
+  const best = rows[0].score;
+  html += `<p style="margin-bottom:10px">${shared
+    ? `共享榜 · 共 ${total || rows.length} 条记录 · 最高 ${best} 分`
+    : `本机榜（这份数据只存在这台设备）· 最高 ${best} 分`}</p>`;
+
+  rows.forEach((r, i) => {
+    const t = (TALENTS[r.talent] || {}).name || '';
+    const title = r.title || t;
+    const g = gradeOf(r.score);
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+    const d = new Date(r.at);
+    const ds = `${d.getMonth() + 1}/${d.getDate()}`;
+    html += `<div class="scoreline" style="align-items:center">
+      <span>${medal} <b>${r.name}</b>${r.win ? ' 👑' : ''}
+        <span class="tag dim" style="color:${g.color}">${g.g}</span>
+        <span class="tag dim">${title}</span></span>
+      <span><b style="color:#e0b84f">${r.score}</b> <span style="color:#5c6b78;font-size:11px">${ds}</span></span>
+    </div>
+    ${TITLE_DESC[title] ? `<div class="tdesc">${TITLE_DESC[title]}</div>` : ''}`;
+  });
+
+  html += `<div class="row" style="margin-top:14px">
+    <button class="btn primary" style="flex:1" id="boardClose">关闭</button>
+  </div>`;
+  if (!shared){
+    html = html.replace('</div>', `<button class="btn small" id="boardClear" style="color:#e0625f">清空本机</button></div>`);
   }
   $('modalBox').innerHTML = html;
   $('modal').classList.remove('hidden');
@@ -4072,7 +4115,7 @@ function showBoard(){
   if (close) close.onclick = () => $('modal').classList.add('hidden');
   const clr = $('boardClear');
   if (clr) clr.onclick = () => {
-    if (!confirm('确定清空排行榜？清空后无法恢复。')) return;
+    if (!confirm('确定清空本机排行榜？')) return;
     try { localStorage.removeItem(BOARD_KEY); } catch (e) {}
     showBoard();
   };

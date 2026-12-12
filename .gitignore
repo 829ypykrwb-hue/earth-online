@@ -5,3 +5,4 @@ _hidden-start.vbs
 .DS_Store
 Thumbs.db
 .vscode/
+board.json
