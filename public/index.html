@@ -204,6 +204,8 @@
 
   .rmath{font-size:11px;color:#7f939f;margin-top:3px;font-family:ui-monospace,monospace;line-height:1.6}
   .rmath b{color:#cfe3ea}
+
+  .tdesc{font-size:11px;color:#6b7d8a;line-height:1.6;padding:0 0 6px 2px}
 </style>
 </head>
 <body>
@@ -2815,6 +2817,28 @@ function gradeOf(score){
   return { g: 'C', color: '#8b9aa8' };
 }
 
+const TITLE_DESC = {
+  '社畜の末路':   '身体和精神一起触底的那种人。报表做完了，人也做完了。',
+  '躺平大师':     '不进医院，也不碰成就。人生的最优解可能真的就是这个。',
+  '有钱但空虚':   '账户数字很大，要面子的成就却一个都没有。一个人吃饭的富人。',
+  '无名之辈':     '一局下来什么都没留下。但至少还活着。',
+  '卷王之王':     '所有能拿的成就你都拿了，代价是三环外的体检报告。',
+  '人生赢家':     '你比别人多做了一点，运气也站在你这边。这种人最讨厌。',
+  '拼命三郎':     '你确实很拼，只是没赢。成绩单会记住这一点。',
+  '小有所成':     '不算突出，但也没垮。大多数人的一生就是这样。',
+  '资本巨鳄':     '你算过这个世界的账，并且算赢了。',
+  '白手起家':     '没有家底，全靠自己。这种人比想象中要少。',
+  '小金库管理员': '钱不多，但你会存。安全感是攒出来的。',
+  '月光族':       '钱经过你的手，就像经过空气。',
+  '铁打的人':     '别人进医院，你不进。身体是你唯一稳赚的资产。',
+  '养生大师':     '保温杯、早睡、每天一万步。最后你赢了。',
+  '惜命达人':     '你没什么战果，但你活得很好。',
+  '佛系隐士':     '不争不抢，情绪稳如老狗。',
+  '人间清醒':     '你看得比别人清楚，也活得比别人省力。',
+  '情绪稳定器':   '你从没崩过。这在成年人的世界里是硬通货。',
+  '地球 Online 玩家': '普通得刚刚好。',
+};
+
 /** 称号：极端组合优先 → 自身最强属性 → 全场第一给"王"级称号，人人都有 */
 function titleOf(p, all){
   // ① 极端组合
@@ -3386,6 +3410,7 @@ function endGame(){
       <span>${i+1}. <b style="color:${p.color}">${p.name}</b>　<span style="color:#8b9aa8">${t}</span>
         <span class="tag dim" style="color:${gradeOf(scoreOf(p)).color}">${gradeOf(scoreOf(p)).g}</span></span>
       <span><b>${scoreOf(p).toFixed(1)}</b> 分</span></div>
+      <div class="tdesc">${TITLE_DESC[t] || ''}</div>
       <div style="font-size:11px;color:#8b9aa8;padding:2px 0 8px">
       成就 ${p.ach} ＋ 财富 ${p.money}÷10＝${(p.money*W.money).toFixed(1)} ＋ 健康 ${p.hp}×${W.hp}＝${(p.hp*W.hp).toFixed(1)} ＋ 理智 ${p.san}×${W.san}＝${(p.san*W.san).toFixed(1)}</div>`;
   });
@@ -4031,7 +4056,8 @@ function showBoard(){
           <span class="tag dim" style="color:${g.color}">${g.g}</span>
           <span class="tag dim">${title}</span></span>
         <span><b style="color:#e0b84f">${r.score}</b> <span style="color:#5c6b78;font-size:11px">${ds}</span></span>
-      </div>`;
+      </div>
+      ${TITLE_DESC[title] ? `<div class="tdesc">${TITLE_DESC[title]}</div>` : ''}`;
     });
     html += `<div class="row" style="margin-top:14px">
       <button class="btn primary" style="flex:1" id="boardClose">关闭</button>
