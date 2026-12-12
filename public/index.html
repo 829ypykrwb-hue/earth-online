@@ -3055,9 +3055,9 @@ function startGame(talentKey, playerName){
   const colors = ['#e0625f', '#5ec8d8', '#e0b84f', '#a98bd8'];
   S.players = [
     newPlayer(playerName || myName(), false, talentKey, colors[0]),
-    newPlayer('小明', true, 'juanw',  colors[1], 'chaser'),
-    newPlayer('阿花', true, 'foxi',   colors[2], 'keeper'),
-    newPlayer('老张', true, 'sheniu', colors[3], 'gambler'),
+    newPlayer('克劳德', true, 'juanw',  colors[1], 'chaser'),
+    newPlayer('大肥鱼', true, 'foxi',   colors[2], 'keeper'),
+    newPlayer('豆包', true, 'sheniu', colors[3], 'gambler'),
   ];
   S.cur = 0; S.phase = 'idle'; S.turnCount = 0; S.busy = false; S.ended = false;
   S.history = [];
@@ -3610,7 +3610,7 @@ function showNetMenu(){
     <p id="modeHint" style="font-size:12px">服务器模式：需要有人跑着 <b>server.cjs</b>，稳定、人多也扛得住。</p>
     <button class="btn primary" id="netCreate" style="width:100%;margin:4px 0 12px">创建房间（当房主）</button>
     <div style="font-size:12px;color:var(--dim);margin-bottom:6px">你的名字（2 个字就行，别人靠这个认你）：</div>
-    <input id="nickInput" class="nickin" placeholder="比如：小明" maxlength="8" autocomplete="off">
+    <input id="nickInput" class="nickin" placeholder="比如：张谢奥" maxlength="8" autocomplete="off">
     <div style="font-size:12px;color:var(--dim);margin:10px 0 6px">房号：</div>
     <input id="roomInput" class="roomin" placeholder="输入 4 位房号" inputmode="numeric" maxlength="4" autocomplete="off">
     <button class="btn" id="netJoin" style="width:100%;margin-top:8px">加入房间</button>
@@ -4246,7 +4246,7 @@ function showTalentPicker(){
     html += `<button class="tal" data-k="${k}"><b>${t.name}</b><span>${t.desc}</span></button>`;
   });
   html += `<p style="margin-top:14px">你操控 1 名玩家，另有 3 名性格不同的 AI 与你同桌：<br>
-  <span style="color:#8b9aa8">小明（卷王型）· 阿花（养生型）· 老张（赌徒型）</span><br>
+  <span style="color:#8b9aa8">克劳德（卷王型）· 大肥鱼（养生型）· 豆包（赌徒型）</span><br>
   走完 2 圈（40 格）结算，综合分最高者获胜。</p>`;
   $('modalBox').innerHTML = html;
   $('modal').classList.remove('hidden');
