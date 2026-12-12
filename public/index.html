@@ -3610,7 +3610,7 @@ function showNetMenu(){
     <p id="modeHint" style="font-size:12px">服务器模式：需要有人跑着 <b>server.cjs</b>，稳定、人多也扛得住。</p>
     <button class="btn primary" id="netCreate" style="width:100%;margin:4px 0 12px">创建房间（当房主）</button>
     <div style="font-size:12px;color:var(--dim);margin-bottom:6px">你的名字（2 个字就行，别人靠这个认你）：</div>
-    <input id="nickInput" class="nickin" placeholder="比如：张谢奥" maxlength="8" autocomplete="off">
+    <input id="nickInput" class="nickin" placeholder="起个名字吧" maxlength="8" autocomplete="off">
     <div style="font-size:12px;color:var(--dim);margin:10px 0 6px">房号：</div>
     <input id="roomInput" class="roomin" placeholder="输入 4 位房号" inputmode="numeric" maxlength="4" autocomplete="off">
     <button class="btn" id="netJoin" style="width:100%;margin-top:8px">加入房间</button>
@@ -4238,7 +4238,7 @@ function showTalentPicker(){
   const saved = localStorage.getItem('gop-nick') || '';
   let html = `<h2>给自己起个名</h2>
     <p>这个名字会显示在排行榜上，也会出现在本局回顾里。</p>
-    <input id="nameInput" class="nickin" maxlength="10" placeholder="比如：张谢奥" value="${saved.replace(/"/g, '&quot;')}" autocomplete="off">
+    <input id="nameInput" class="nickin" maxlength="10" placeholder="起个名字吧" value="${saved.replace(/"/g, '&quot;')}" autocomplete="off">
     <p style="font-size:11.5px;margin-top:6px">留空就用「${'你'}」</p>
     <h2 style="margin-top:16px">选择你的天赋</h2>
     <p>五个天赋的能量都在 ±3 分以内，随便选都不会「选错就没得玩」。</p>`;
