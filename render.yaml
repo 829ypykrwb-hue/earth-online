@@ -14,3 +14,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+      # 排行榜持久化：把榜单写进 GitHub 仓库（免费实例是临时磁盘，重启会丢）
+      - key: GH_REPO
+        value: 829ypykrwb-hue/earth-online
+      - key: GH_PATH
+        value: board.json
+      # token 不要写进仓库，在 Render 控制台手动填（sync: false = 首次部署时让你填）
+      - key: GH_TOKEN
+        sync: false

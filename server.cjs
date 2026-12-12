@@ -2,6 +2,7 @@
 // 零依赖：只用到 Node 内置模块（http / fs / path / crypto / os）
 // 用法：node server.cjs        （默认端口 8848，可用环境变量 PORT 覆盖）
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -91,7 +92,91 @@ function broadcast(room, obj, except){
   for (const c of room.clients) if (c !== except) send(c.socket, obj);
 }
 
-/* ───────── 共享排行榜（内存 + 落盘 board.json） ───────── */
+/* ───────── 持久化：GitHub 仓库当数据库 ─────────
+   环境变量：
+     GH_TOKEN  有 repo 权限的 token
+     GH_REPO   owner/repo（例如 829ypykrwb-hue/earth-online）
+     GH_PATH   仓库里的文件路径，默认 board.json
+   不设置就用本地 board.json（Render 免费实例是临时磁盘，重启会丢） */
+const GH_TOKEN = process.env.GH_TOKEN || '';
+const GH_REPO  = process.env.GH_REPO || '';
+const GH_PATH  = process.env.GH_PATH || 'board.json';
+const GH_ON    = !!(GH_TOKEN && GH_REPO);
+
+function ghApi(method, urlPath, body){
+  return new Promise((resolve) => {
+    const data = body ? JSON.stringify(body) : null;
+    const req = https.request({
+      hostname: 'api.github.com',
+      path: urlPath,
+      method,
+      headers: Object.assign({
+        'Authorization': 'token ' + GH_TOKEN,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'earth-online-server',
+        'Content-Type': 'application/json',
+      }, data ? { 'Content-Length': Buffer.byteLength(data) } : {}),
+      timeout: 15000,
+    }, (res) => {
+      let buf = '';
+      res.on('data', (c) => buf += c);
+      res.on('end', () => {
+        let json = null;
+        try { json = JSON.parse(buf); } catch (e) {}
+        resolve({ status: res.statusCode, json });
+      });
+    });
+    req.on('error', (e) => resolve({ status: 0, error: e.message }));
+    req.on('timeout', () => { req.destroy(); resolve({ status: 0, error: 'timeout' }); });
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+async function ghLoadBoard(){
+  if (!GH_ON) return false;
+  const r = await ghApi('GET', `/repos/${GH_REPO}/contents/${GH_PATH}`);
+  if (r.status === 200 && r.json && r.json.content){
+    try {
+      const arr = JSON.parse(Buffer.from(r.json.content, 'base64').toString('utf8'));
+      if (Array.isArray(arr)){
+        boardData = arr;
+        boardSha = r.json.sha;
+        console.log(`  已从 GitHub 恢复排行榜：${boardData.length} 条`);
+        return true;
+      }
+    } catch (e) {}
+  } else if (r.status === 404){
+    console.log('  GitHub 上还没有榜单文件，将从空开始');
+  } else {
+    console.log('  读取 GitHub 榜单失败：', r.status, r.error || '');
+  }
+  return false;
+}
+
+async function ghSaveBoard(){
+  if (!GH_ON) return false;
+  if (!boardSha){
+    const r = await ghApi('GET', `/repos/${GH_REPO}/contents/${GH_PATH}`);
+    if (r.status === 200 && r.json) boardSha = r.json.sha;
+  }
+  const payload = {
+    message: `排行榜更新 · ${boardData.length} 条 · ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`,
+    content: Buffer.from(JSON.stringify(boardData)).toString('base64'),
+  };
+  if (boardSha) payload.sha = boardSha;
+  const r = await ghApi('PUT', `/repos/${GH_REPO}/contents/${GH_PATH}`, payload);
+  if (r.status === 200 || r.status === 201){
+    boardSha = r.json && r.json.content ? r.json.content.sha : boardSha;
+    boardDirty = false;
+    console.log(`  排行榜已同步到 GitHub（${boardData.length} 条）`);
+    return true;
+  }
+  console.log('  同步 GitHub 失败：', r.status, (r.json && r.json.message) || r.error || '');
+  return false;
+}
+
+/* ───────── 共享排行榜（内存 + 持久化） ───────── */
 const BOARD_FILE = path.join(__dirname, 'board.json');
 const BOARD_MAX = 200;      // 最多存 200 条
 const BOARD_SHOW = 20;      // 只返回前 20
@@ -102,10 +187,12 @@ try {
   if (Array.isArray(arr)) boardData = arr;
 } catch (e) { boardData = []; }
 let boardDirty = false;
+let boardSha = null;
 let boardTimer = setInterval(() => {
   if (!boardDirty) return;
+  if (GH_ON){ ghSaveBoard().catch(() => {}); return; }
   try { fs.writeFileSync(BOARD_FILE, JSON.stringify(boardData)); boardDirty = false; } catch (e) {}
-}, 5000);
+}, 30000);
 if (boardTimer.unref) boardTimer.unref();
 
 function boardTop(){
@@ -159,6 +246,14 @@ function readJsonBody(req, cb){
 }
 
 /* ───────── HTTP：静态文件 ───────── */
+// 启动后异步恢复榜单
+if (GH_ON){
+  ghLoadBoard().catch(() => {});
+  console.log('  排行榜持久化：GitHub 仓库 ' + GH_REPO + ' / ' + GH_PATH);
+} else {
+  console.log('  排行榜持久化：本地 board.json（Render 免费实例是临时磁盘，重启会丢）');
+}
+
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(req.url.split('?')[0]);
 
