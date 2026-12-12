@@ -2624,7 +2624,7 @@ const CARDS_MID = [
   { n:"退休规划", d:"要不要开始存那笔钱？", o:[{l:"立刻开始",ef:{money:8,san:1}},{l:"再等两年",ef:{ach:2}}] },
   { n:"领导画的饼", d:"「明年一定给你升」。", o:[{l:"信了继续卷",ef:{ach:3,hp:-1}},{l:"表面笑嘻嘻",ef:{san:1}},{l:"当场问涨薪",roll:{ok:{money:12},no:{san:-2}}}] },
   { n:"直播抢到了", d:"9.9 包邮的空气炸锅，库存只剩 3 件。", o:[{l:"下单",ef:{money:-2,san:1}},{l:"忍住了",ef:{san:2}},{l:"狂抢一千台卖二手",roll:{ok:{money:20,san:2},no:{money:-15}}}] },
-  { n:"老实赚钱很枯燥吧", d:"群里突然有人发了张收益截图，往下拉还有第三张。", o:[{l:"梭一把",roll:{ok:{money:100,san:-2},no:{money:-40,san:-4}},at:5}] },
+  { n:"老实赚钱很枯燥吧", d:"群里突然有人发了张收益截图，往下拉还有第三张。", o:[{l:"梭一把",roll:{ok:{money:100,san:-2},no:{money:-40,san:-4}},at:5},{l:"划走，不看",ef:{san:1}},{l:"截图存起来，等他亏",ef:{san:1,ach:1}}] },
 ];
 
 const CARDS_CHANCE = [
@@ -2661,8 +2661,8 @@ const MILESTONES = [
 ];
 
 const SHOP = [
-  { key:'reroll', label:'重抽事件卡', cost:12 },
-  { key:'cancel', label:'抵消这次负面', cost:28 },
+  { key:'reroll', label:'重抽事件卡', cost:8 },
+  { key:'cancel', label:'抵消这次负面', cost:20 },
   { key:'ach2',   label:'直接 +2 成就', cost:10, max:2 },
 ];
 
@@ -4201,7 +4201,7 @@ const RULE_STEPS = [
         <tr><td>社牛</td><td>社交格效果翻倍</td></tr>
         <tr><td>富二代</td><td>初始财富 +20；前 6 次获得成就 −1</td></tr>
       </table>
-      <p><b>氪金</b>（花财富买特权）：重抽事件卡 −12 ／ 抵消这次负面 −28 ／ 直接 +2 成就 −10。</p>
+      <p><b>氪金</b>（花财富买特权）：重抽事件卡 <b>−8</b> ／ 抵消这次负面 <b>−20</b> ／ 直接 +2 成就 −10。</p>
       <p class="tip">玩游戏途中想回看规则，点标题下面的「📖 规则」。</p>`
   },
 ];
