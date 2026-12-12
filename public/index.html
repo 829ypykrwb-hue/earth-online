@@ -188,6 +188,22 @@
   .nickin{width:100%;padding:11px 12px;border-radius:9px;background:#16202a;border:1px solid #2b3944;
           color:#dce7ee;font-size:15px;text-align:center;font-family:inherit}
   .nickin:focus{outline:none;border-color:#3fa7b8}
+
+  .recapsum{display:flex;align-items:baseline;gap:8px;justify-content:center;margin:6px 0 2px}
+  .rbig{font-size:40px;font-weight:700;color:#e0b84f;line-height:1}
+  .rbig span{font-size:14px;color:#8b9aa8;margin-left:2px}
+  .rnote{font-size:12px;color:#8b9aa8}
+  .recapmeta{text-align:center;font-size:12px;color:#8b9aa8;margin-bottom:10px}
+  .recaphl{background:#141d25;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.9;margin-bottom:10px}
+  .recapdivider{font-size:11.5px;color:#5c6b78;border-bottom:1px solid #22303a;padding-bottom:4px;margin-bottom:6px}
+  .recaprow{padding:7px 0;border-bottom:1px solid #1b242c;font-size:12.5px}
+  .recaprow:last-of-type{border-bottom:none}
+  .rhead{display:flex;justify-content:space-between;color:#cfe3ea;margin-bottom:3px}
+  .rbody{display:flex;justify-content:space-between;gap:8px;color:#9fb3c2;font-size:12px;flex-wrap:wrap}
+  .rbody b{color:#dce7ee}
+
+  .rmath{font-size:11px;color:#7f939f;margin-top:3px;font-family:ui-monospace,monospace;line-height:1.6}
+  .rmath b{color:#cfe3ea}
 </style>
 </head>
 <body>
@@ -2854,7 +2870,7 @@ function afterTurnFx(p){
 
 const S = {
   players: [], cur: 0, phase: 'idle', pending: null,
-  drawn: null, busy: false, turnCount: 0, ended: false,
+  drawn: null, busy: false, turnCount: 0, ended: false, history: [],
 };
 
 const $ = id => document.getElementById(id);
@@ -2965,14 +2981,15 @@ function renderCenter(txt){
 }
 
 /* ─── 流程 ─── */
-function startGame(talentKey){
+function startGame(talentKey, playerName){
   const colors = ['#e0625f', '#5ec8d8', '#e0b84f', '#a98bd8'];
   S.players = [
-    newPlayer('你', false, talentKey, colors[0]),
+    newPlayer(playerName || myName(), false, talentKey, colors[0]),
     newPlayer('小明', true, 'juanw', colors[1]),
     newPlayer('阿花', true, 'foxi', colors[2]),
   ];
   S.cur = 0; S.phase = 'idle'; S.turnCount = 0; S.busy = false; S.ended = false;
+  S.history = [];
   clearSave();
   elLog.innerHTML = '';
   renderBoard(); renderTokens(); renderPlayers();
@@ -3096,6 +3113,8 @@ function showAIChoice(p, card, idx){
 }
 
 function resolveOption(p, card, opt, type){
+  if (S.resolving) return;
+  S.resolving = true;
   S.hasPending = false;
   const cellType = type === 'social' ? 'social' : type;
   let real, extra = '';
@@ -3126,10 +3145,15 @@ function resolveOption(p, card, opt, type){
     }
   }
 
+  if (p === S.players[0]){
+    const ev = evaluateChoice(card, opt);
+    recordDecision(card.n, opt.l, ev.chosenEV, ev.bestOpt.l, ev.bestEV, real);
+  }
   const netDelta = evalDelta(real);
   if (netDelta > 0.01) sfxGood();
   else if (netDelta < -0.01) sfxBad();
   log(`${p.name}【${card.n}】${opt.l} → ${fmt(real)}${extra}`, isNegative(real) ? 'bad' : 'good');
+  S.resolving = false;
   renderPlayers(); renderTokens();
   afterTurnFx(p);
   renderPlayers();
@@ -3158,6 +3182,10 @@ function doRest(p){
     b.innerHTML = `<b>·</b> ${label}`;
     b.onclick = () => {
       const real = applyEffect(p, ef, 'rest');
+      const restCard = { n: '休息格', o: [{ l: '健康 +1', ef: { hp: 1 } }, { l: '理智 +1', ef: { san: 1 } }] };
+      const restOpt = restCard.o[label === '健康 +1' ? 0 : 1];
+      const ev = evaluateChoice(restCard, restOpt);
+      recordDecision(restCard.n, restOpt.l, ev.chosenEV, ev.bestOpt.l, ev.bestEV, real);
       log(`${p.name} 休息 → ${fmt(real)}`, 'good');
       renderPlayers();
       afterTurnFx(p);
@@ -3259,11 +3287,14 @@ function endGame(){
   if (me) addScore(me, ranked, ranked[0] === me);
   html += `<div class="row" style="margin-top:14px">
     <button class="btn primary" style="flex:1" onclick="location.reload()">再来一局</button>
+    <button class="btn" id="endRecap">📋 回顾</button>
     <button class="btn" id="endBoard">🏆 榜单</button></div>`;
   $('modalBox').innerHTML = html;
   $('modal').classList.remove('hidden');
   const eb = $('endBoard');
   if (eb) eb.onclick = () => showBoard();
+  const er = $('endRecap');
+  if (er) er.onclick = () => showRecap();
   elActions.innerHTML = '<div style="font-size:12px;color:var(--dim)">本局结束</div>';
 }
 
@@ -3656,6 +3687,116 @@ function beginTurnIfNeeded(){
   if (NET.remoteSeats.has(S.cur) && !S.pending) beginTurn();
 }
 
+/* ─── 本局回顾：记录每一次抉择并评价 ─── */
+function verdictOf(gap){
+  if (gap <= 0.5) return { icon: '🏆', label: '最优解', color: '#6ec07a' };
+  if (gap <= 2.0) return { icon: '👍', label: '不亏',   color: '#8fd0a0' };
+  if (gap <= 4.0) return { icon: '😐', label: '有点亏', color: '#e0b84f' };
+  return { icon: '😣', label: '亏大了', color: '#e0625f' };
+}
+
+function breakdownOf(real){
+  const parts = [];
+  const push = (label, v, w) => {
+    if (!v) return;
+    const pts = v * w;
+    const sign = v > 0 ? '+' : '';
+    parts.push(`${label}${sign}${v} → ${sign}${pts.toFixed(1)}分`);
+  };
+  push('健康', real.hp, W.hp);
+  push('理智', real.san, W.san);
+  push('财富', real.money, W.money);
+  push('成就', real.ach, W.ach);
+  const total = (real.hp || 0) * W.hp + (real.san || 0) * W.san +
+                (real.money || 0) * W.money + (real.ach || 0) * W.ach;
+  return { text: parts.join(' ｜ ') || '无变化', total: Number(total.toFixed(2)) };
+}
+
+function recordDecision(cardName, chosenLabel, chosenEV, bestLabel, bestEV, real){
+  if (!S.history) S.history = [];
+  S.history.push({
+    turn: (S.history ? S.history.length : 0) + 1,
+    card: cardName,
+    chosen: chosenLabel,
+    chosenEV: Number(chosenEV.toFixed(2)),
+    best: bestLabel,
+    bestEV: Number(bestEV.toFixed(2)),
+    gap: Number((bestEV - chosenEV).toFixed(2)),
+    real,
+  });
+}
+
+/** 对一张卡的一次选择做评价（用期望值比较，避免运气干扰） */
+function evaluateChoice(card, opt){
+  const chosenEV = optionValue(opt);
+  let bestOpt = card.o[0], bestEV = optionValue(card.o[0]);
+  for (const o of card.o){
+    const v = optionValue(o);
+    if (v > bestEV){ bestEV = v; bestOpt = o; }
+  }
+  return { chosenEV, bestOpt, bestEV };
+}
+
+function showRecap(){
+  const h = S.history || [];
+  if (!h.length){
+    $('modalBox').innerHTML = `<h2>📋 本局回顾</h2><p>这一局没留下抉择记录。</p>
+      <button class="btn" style="width:100%;margin-top:8px" id="recapClose">关闭</button>`;
+    $('modal').classList.remove('hidden');
+    $('recapClose').onclick = () => $('modal').classList.add('hidden');
+    return;
+  }
+
+  const total = h.length;
+  const perfect = h.filter((x) => x.gap <= 0.5).length;
+  const avgGap = h.reduce((s, x) => s + x.gap, 0) / total;
+  const best = h.slice().sort((a, b) => a.gap - b.gap)[0];
+  const worst = h.slice().sort((a, b) => b.gap - a.gap)[0];
+  const score = Math.max(0, Math.round(100 - avgGap * 12));
+
+  let html = `<h2>📋 本局回顾</h2>
+    <div class="recapsum">
+      <div class="rbig">${score}<span>分</span></div>
+      <div class="rnote">决断力评分</div>
+    </div>
+    <div class="recapmeta">
+      共 ${total} 次抉择 · 最优 ${perfect} 次 · 平均每次落后最优 ${avgGap.toFixed(2)} 分
+    </div>
+    <div class="recaphl">
+      <div><span style="color:#6ec07a">最赚</span> ${h.every((x) => x.gap <= 0.5)
+        ? '全程都选对了，没有错失'
+        : (best.gap <= 0.5
+            ? `最稳的一手：第 ${best.turn} 次【${best.card}】${best.chosen}，一分没丢`
+            : `第 ${best.turn} 次【${best.card}】${best.chosen} <b style="color:#6ec07a">+${best.gap.toFixed(1)}</b>`)}</div>
+      <div><span style="color:#e0625f">最亏</span> ${worst.gap <= 0.5
+        ? '没有明显失误'
+        : `第 ${worst.turn} 次【${worst.card}】${worst.chosen} <b style="color:#e0625f">−${worst.gap.toFixed(1)}</b>`}</div>
+    </div>
+    <div class="recapdivider">逐次抉择　<span style="color:#4f5f6b">（健康 1 点 = ${W.hp} 分 · 理智 1 点 = ${W.san} 分 · 财富 1 点 = ${W.money} 分）</span></div>`;
+
+  h.forEach((x) => {
+    const v = verdictOf(x.gap);
+    html += `<div class="recaprow">
+      <div class="rhead">
+        <span>第 ${x.turn} 回合 · ${x.card}</span>
+        <span style="color:${v.color}">${v.icon} ${v.label}</span>
+      </div>
+      <div class="rbody">
+        <span>你选 <b>${x.chosen}</b> <span style="color:#7f8f9c">(${x.chosenEV > 0 ? '+' : ''}${x.chosenEV})</span></span>
+        ${x.gap > 0.5
+          ? `<span style="color:#8b9aa8">最优是 <b>${x.best}</b> (${x.bestEV > 0 ? '+' : ''}${x.bestEV})</span>`
+          : `<span style="color:#6ec07a">这就是最好的选择</span>`}
+      </div>
+      <div class="rmath">${breakdownOf(x.real).text} ＝ <b>${breakdownOf(x.real).total > 0 ? '+' : ''}${breakdownOf(x.real).total}</b> 分</div>
+    </div>`;
+  });
+
+  html += `<button class="btn primary" style="width:100%;margin-top:12px" id="recapClose">关闭</button>`;
+  $('modalBox').innerHTML = html;
+  $('modal').classList.remove('hidden');
+  $('recapClose').onclick = () => $('modal').classList.add('hidden');
+}
+
 /* ─── 存档与排行榜（全部存在浏览器本地） ─── */
 const SAVE_KEY = 'gop-save-v1';
 const BOARD_KEY = 'gop-board-v1';
@@ -3667,6 +3808,7 @@ function snapshot(){
     turn: S.turnCount,
     cur: S.cur,
     logs: NET.logs.slice(-120),
+    history: S.history || [],
     players: S.players.map((p) => ({
       name: p.name, color: p.color, talent: p.talent, isAI: p.isAI,
       hp: p.hp, san: p.san, money: p.money, ach: p.ach,
@@ -3702,6 +3844,7 @@ function resumeGame(s){
   S.cur = s.cur || 0;
   S.turnCount = s.turn || 0;
   NET.logs = s.logs || [];
+  S.history = s.history || [];
   S.pending = null;
   S.busy = false;
   elLog.innerHTML = '';
@@ -3739,7 +3882,7 @@ function addScore(p, ranked, win){
   try {
     const board = readBoard();
     board.push({
-      name: p.name || '你',
+      name: (p.name && p.name.trim()) || '你',
       score: Number(scoreOf(p).toFixed(1)),
       talent: p.talent,
       hp: p.hp, san: p.san, money: p.money, ach: p.ach,
@@ -4004,8 +4147,18 @@ function renderRules(){
 }
 
 /* ─── 开局 ─── */
+function myName(){
+  return (localStorage.getItem('gop-nick') || '').trim() || '你';
+}
+
 function showTalentPicker(){
-  let html = `<h2>选择你的天赋</h2><p>五个天赋的能量都在 ±3 分以内，随便选都不会「选错就没得玩」。</p>`;
+  const saved = localStorage.getItem('gop-nick') || '';
+  let html = `<h2>给自己起个名</h2>
+    <p>这个名字会显示在排行榜上，也会出现在本局回顾里。</p>
+    <input id="nameInput" class="nickin" maxlength="10" placeholder="比如：张谢奥" value="${saved.replace(/"/g, '&quot;')}" autocomplete="off">
+    <p style="font-size:11.5px;margin-top:6px">留空就用「${'你'}」</p>
+    <h2 style="margin-top:16px">选择你的天赋</h2>
+    <p>五个天赋的能量都在 ±3 分以内，随便选都不会「选错就没得玩」。</p>`;
   Object.entries(TALENTS).forEach(([k, t]) => {
     html += `<button class="tal" data-k="${k}"><b>${t.name}</b><span>${t.desc}</span></button>`;
   });
@@ -4014,8 +4167,11 @@ function showTalentPicker(){
   $('modal').classList.remove('hidden');
   $('modalBox').querySelectorAll('.tal').forEach(b => {
     b.onclick = () => {
+      const el = $('nameInput');
+      const nm = (el ? el.value.trim() : '').slice(0, 10) || '你';
+      try { localStorage.setItem('gop-nick', nm); } catch (e) {}
       $('modal').classList.add('hidden');
-      startGame(b.dataset.k);
+      startGame(b.dataset.k, nm);
     };
   });
 }
