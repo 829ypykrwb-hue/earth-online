@@ -2598,6 +2598,10 @@ const CARDS_YOUTH = [
   { n:"深夜打车费", d:"加班到十一点，能报销但要走流程。", o:[{l:"认真报销",ef:{money:5,san:-1}},{l:"自己掏",ef:{money:-3,san:1}},{l:"骑共享单车",ef:{hp:-1,money:1}}] },
   { n:"亲戚借钱", d:"开口就是两万。", o:[{l:"借",ef:{money:-20,ach:2,san:1}},{l:"拒",ef:{san:-1,ach:-1}},{l:"借一半",ef:{money:-10,ach:1}}] },
   { n:"体检异常复查", d:"指标飘红，要不要去复查？", o:[{l:"立刻去",ef:{money:-6,hp:1}},{l:"拖到下季度",roll:{ok:{san:1},no:{hp:-3}}}] },
+  { n:"拼多多砍一刀", d:"室友发来链接，还差 0.1 元。", o:[{l:"帮忙砍",ef:{san:-1,ach:1}},{l:"装作没看见",ef:{san:1}},{l:"倾尽所有人脉，你才是挑战者",ef:{money:10,san:-1}}] },
+  { n:"早八", d:"八点的课，七点五十的闹钟。", o:[{l:"起床去上课",ef:{hp:1,ach:1}},{l:"翘课继续睡",ef:{san:2,ach:-2}},{l:"起床耍起",ef:{san:2,ach:-1}}] },
+  { n:"面试八股文", d:"面试官问：你最大的缺点是什么？", o:[{l:"唯一缺点是太过完美",roll:{ok:{ach:2},no:{san:-2}}},{l:"老实说缺点",ef:{san:1}},{l:"把我的彩色简历还给我",ef:{money:-10,san:2}}] },
+  { n:"春招海投 200 份", d:"只接到一个电话，还是推销。", o:[{l:"继续投",ef:{hp:-1,ach:2}},{l:"躺平等秋招",ef:{san:1}},{l:"先去实习",ef:{money:8,ach:1}}] },
 ];
 
 const CARDS_MID = [
@@ -2614,6 +2618,9 @@ const CARDS_MID = [
   { n:"健身与体检", d:"四十岁第一次进健身房。", o:[{l:"请私教",ef:{money:-10,hp:2}},{l:"自己练",roll:{ok:{hp:2},no:{hp:-2}}},{l:"算了",ef:{san:1}}] },
   { n:"奶蛙火爆", d:"一个说不清哪里好笑的抽象梗突然全网爆火，人人都在转发。", o:[{l:"不屑一顾",ef:{san:-1,hp:1}},{l:"加入创作",ef:{money:14,san:-1}},{l:"走火入魔",ef:{san:3,money:-20}}] },
   { n:"退休规划", d:"要不要开始存那笔钱？", o:[{l:"立刻开始",ef:{money:8,san:1}},{l:"再等两年",ef:{ach:2}}] },
+  { n:"领导画的饼", d:"「明年一定给你升」。", o:[{l:"信了继续卷",ef:{ach:3,hp:-1}},{l:"表面笑嘻嘻",ef:{san:1}},{l:"当场问涨薪",roll:{ok:{money:12},no:{san:-2}}}] },
+  { n:"直播抢到了", d:"9.9 包邮的空气炸锅，库存只剩 3 件。", o:[{l:"下单",ef:{money:-2,san:1}},{l:"忍住了",ef:{san:2}},{l:"狂抢一千台卖二手",roll:{ok:{money:20,san:2},no:{money:-15}}}] },
+  { n:"老实赚钱很枯燥吧", d:"群里突然有人发了张收益截图，往下拉还有第三张。", o:[{l:"梭一把",roll:{ok:{money:100,san:-2},no:{money:-40,san:-4}},at:5}] },
 ];
 
 const CARDS_CHANCE = [
@@ -2640,6 +2647,7 @@ const CARDS_GLOBAL = [
   { n:"社保改革", d:"看不太懂的新规定。", o:[{l:"全体结算",ef:{money:-3}}], special:'lap2Bonus' },
   { n:"大环境不好", d:"招聘冻结、预算砍半，人人都在收缩。", o:[{l:"全体结算",ef:{money:-6,ach:-1}}], special:'bigMoneyBonus' },
   { n:"朋友圈集体焦虑", d:"所有人都在晒，也都在累。", o:[{l:"全体结算",ef:{san:-1}}], special:'restImmune' },
+  { n:"五一调休", d:"连上六天班，换三天假。", o:[{ l:"全体结算", ef:{hp:-1,san:-2} }] },
 ];
 
 const MILESTONES = [
@@ -2728,7 +2736,11 @@ function scoreOf(p){
 /** 估算某选项的价值（掷骰按 50/50） */
 function optionValue(opt){
   if (opt.ef) return evalDelta(opt.ef);
-  if (opt.roll) return (evalDelta(opt.roll.ok||{}) + evalDelta(opt.roll.no||{})) / 2;
+  if (opt.roll){
+    const at = opt.at || 4;                 // 掷出 >= at 算成功
+    const p = (7 - at) / 6;                 // 成功率
+    return p * evalDelta(opt.roll.ok || {}) + (1 - p) * evalDelta(opt.roll.no || {});
+  }
   return 0;
 }
 function evalDelta(ef){
@@ -3111,7 +3123,7 @@ function drawCard(p, pool, type){
   const remoteSeat = NET.role === 'host' && NET.remoteSeats.has(S.cur);
   if (remoteSeat){
     setPending('card', card.n, card.d,
-      card.o.map(o => o.l + (o.roll ? '　（掷骰 4–6 成功）' : '')), { card, type });
+      card.o.map(o => o.l + (o.roll ? `　（掷骰 ${o.at || 4}–6 成功）` : '')), { card, type });
     elActions.innerHTML = `<div style="font-size:12px;color:var(--dim)">等待 ${p.name} 选择…</div>`;
     return;
   }
@@ -3130,7 +3142,9 @@ function showOptions(p, card, type){
   card.o.forEach((o, i) => {
     const b = document.createElement('button');
     b.className = 'opt';
-    b.innerHTML = `<b>${'ABC'[i]}</b> ${o.l}` + (o.roll ? '　<span style="color:#8b9aa8">（掷骰 4–6 成功）</span>' : '');
+    b.innerHTML = `<b>${'ABC'[i]}</b> ${o.l}` + (o.roll
+      ? `　<span style="color:#8b9aa8">（掷骰 ${o.at || 4}–6 成功${(o.at || 4) === 5 ? '，仅 1/3 概率' : ''}）</span>`
+      : '');
     b.onclick = () => resolveOption(p, card, o, type);
     elActions.appendChild(b);
   });
@@ -3151,7 +3165,7 @@ function resolveOption(p, card, opt, type){
 
   if (opt.roll){
     const d = rollDie();
-    const ok = d >= 4;
+    const ok = d >= (opt.at || 4);
     const ef = ok ? (opt.roll.ok || {}) : (opt.roll.no || {});
     // 免疫：摆烂后的下一回合不吃负面
     if (p.immune > 0 && isNegative(ef)){
