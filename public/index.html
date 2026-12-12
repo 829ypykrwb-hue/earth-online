@@ -2744,17 +2744,47 @@ function aiPick(card){
   return best;
 }
 
+/** 评分等级：S / A / B / C */
+function gradeOf(score){
+  if (score >= 78) return { g: 'S', color: '#e0b84f' };
+  if (score >= 62) return { g: 'A', color: '#8fd0a0' };
+  if (score >= 48) return { g: 'B', color: '#7fb3c9' };
+  return { g: 'C', color: '#8b9aa8' };
+}
+
+/** 称号：先看极端组合，再看最强属性，最后看天赋 */
 function titleOf(p, all){
   const maxAch = Math.max(...all.map(x => x.ach));
   const maxMoney = Math.max(...all.map(x => x.money));
   const maxHp = Math.max(...all.map(x => x.hp));
   const maxSan = Math.max(...all.map(x => x.san));
-  if (p.money >= 60 && p.ach <= 10) return '有钱但空虚';
+
+  // 极端组合优先
   if (p.hp <= 3 && p.san <= 3) return '社畜の末路';
-  if (p.ach === maxAch && p.ach > 0) return '人生赢家 / 卷王之王';
-  if (p.money === maxMoney) return '资本巨鳄';
-  if (p.hp === maxHp) return '养生大师';
-  if (p.san === maxSan) return '人间清醒 / 隐士';
+  if (p.money >= 60 && p.ach <= 10) return '有钱但空虚';
+  if (p.hp >= 10 && p.san >= 10) return '躺平大师';
+
+  // 按最强属性
+  const best = Math.max(p.ach, p.money / 5, p.hp, p.san);
+
+  if (p.ach === maxAch && p.ach > 0 && p.ach >= best){
+    if (p.talent === 'juanw') return '卷王之王';
+    if (p.talent === 'fudai') return '拼爹赢家';
+    return '人生赢家';
+  }
+  if (p.money === maxMoney && p.money / 5 >= best - 0.01){
+    if (p.talent === 'fudai') return '资本巨鳄';
+    return '白手起家';
+  }
+  if (p.hp === maxHp && p.hp >= best - 0.01){
+    if (p.talent === 'tieren') return '铁打的人';
+    return '养生大师';
+  }
+  if (p.san === maxSan && p.san >= best - 0.01){
+    if (p.talent === 'foxi') return '佛系隐士';
+    return '人间清醒';
+  }
+  if (p.ach === 0) return '无名之辈';
   return '普通人';
 }
 /* ==================== LOGIC END ==================== */
@@ -3277,7 +3307,8 @@ function endGame(){
   ranked.forEach((p, i) => {
     const t = titleOf(p, S.players);
     html += `<div class="scoreline">
-      <span>${i+1}. <b style="color:${p.color}">${p.name}</b>　<span style="color:#8b9aa8">${t}</span></span>
+      <span>${i+1}. <b style="color:${p.color}">${p.name}</b>　<span style="color:#8b9aa8">${t}</span>
+        <span class="tag dim" style="color:${gradeOf(scoreOf(p)).color}">${gradeOf(scoreOf(p)).g}</span></span>
       <span><b>${scoreOf(p).toFixed(1)}</b> 分</span></div>
       <div style="font-size:11px;color:#8b9aa8;padding:2px 0 8px">
       成就 ${p.ach} ＋ 财富 ${p.money}÷5＝${(p.money*W.money).toFixed(1)} ＋ 健康 ${p.hp}×${W.hp}＝${(p.hp*W.hp).toFixed(1)} ＋ 理智 ${p.san}×${W.san}＝${(p.san*W.san).toFixed(1)}</div>`;
@@ -3887,6 +3918,8 @@ function addScore(p, ranked, win){
       talent: p.talent,
       hp: p.hp, san: p.san, money: p.money, ach: p.ach,
       win: !!win,
+      title: titleOf(p, S.players),
+      grade: gradeOf(scoreOf(p)).g,
       rank: ranked.indexOf(p) + 1,
       at: Date.now(),
     });
@@ -3906,12 +3939,15 @@ function showBoard(){
     html += `<p style="margin-bottom:10px">本机前 20 名（最高 ${best} 分）</p>`;
     board.forEach((r, i) => {
       const t = (TALENTS[r.talent] || {}).name || '';
+      const title = r.title || t;
+      const g = gradeOf(r.score);
       const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
       const d = new Date(r.at);
       const ds = `${d.getMonth() + 1}/${d.getDate()}`;
       html += `<div class="scoreline" style="align-items:center">
         <span>${medal} <b>${r.name}</b>${r.win ? ' 👑' : ''}
-          <span class="tag dim">${t}</span></span>
+          <span class="tag dim" style="color:${g.color}">${g.g}</span>
+          <span class="tag dim">${title}</span></span>
         <span><b style="color:#e0b84f">${r.score}</b> <span style="color:#5c6b78;font-size:11px">${ds}</span></span>
       </div>`;
     });
