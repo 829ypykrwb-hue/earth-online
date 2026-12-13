@@ -3151,7 +3151,7 @@ function rollDie(){ return 1 + Math.floor(Math.random() * 6); }
 
 function movePlayer(p, n){
   for (let i = 0; i < n; i++){
-    p.pos = (p.pos + 1) % 20;
+    p.pos = (p.pos + 1) % CELLS.length;
     if (p.pos === 0){ p.laps++; if (p.laps >= 2){ p.retired = true; } }
   }
   return CELLS[p.pos];
@@ -4259,7 +4259,7 @@ const RULE_STEPS = [
   {
     h: '🗺️ 棋盘与回合',
     body: `
-      <p>棋盘是 <b>20 格环形</b>。第 1 圈＝青年期，第 2 圈＝中年期，<b>两圈卡池不同</b>。</p>
+      <p>棋盘是 <b>24 格环形</b>。第 1 圈＝青年期，第 2 圈＝中年期，<b>两圈卡池不同</b>。</p>
       <table class="rt">
         <tr><th>格子</th><th>占比</th><th>会发生什么</th></tr>
         <tr><td>📄 事件</td><td>50%</td><td>抽人生事件卡（主要数值来源）</td></tr>
