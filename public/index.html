@@ -2617,6 +2617,8 @@ const CARDS_YOUTH = [
   { n:"电子书还是纸书", d:"你决定认真读一次《百年孤独》。", o:[{l:"买纸质版",ef:{money:-8,ach:2}},{l:"找个盗版 PDF",roll:{ok:{ach:1},no:{san:-1}}},{l:"听有声书",ef:{hp:1,ach:1}}] },
   { n:"跑步打卡", d:"你在朋友圈立了个「30 天跑步」的 flag。", o:[{l:"真跑",ef:{ach:3,hp:-1}},{l:"只发不跑",roll:{ok:{ach:1},no:{san:-2}}},{l:"把 flag 删了",ef:{san:1}}] },
   { n:"深蹲姿势", d:"你在健身房照镜子，发现自己正在撅屁股。", o:[{l:"装作没看见继续练",ef:{hp:1,ach:1}},{l:"请教教练",roll:{ok:{hp:2},no:{money:-10}}},{l:"拍下来给朋友展示一下自己的魅力",ef:{san:2}}] },
+  { n:"宿舍卫生检查", d:"你的床位被评为「最有个人特色」。", o:[{l:"大扫除",ef:{hp:-1,ach:2}},{l:"保持原样",ef:{san:1,ach:-1}},{l:"拍照发上网《论宿舍文化的多样性》",roll:{ok:{ach:2,san:1},no:{san:-2}}}] },
+  { n:"室友带对象回来", d:"门把手上挂了一只袜子。", o:[{l:"出去避一避",ef:{san:1}},{l:"原地当电灯泡",ef:{ach:2,san:-1}},{l:"敲门借吹风机",roll:{ok:{san:1},no:{san:-2}}}] },
 ];
 
 const CARDS_MID = [
@@ -2668,6 +2670,7 @@ const CARDS_GLOBAL = [
   { n:"朋友圈集体焦虑", d:"所有人都在晒，也都在累。", o:[{l:"全体结算",ef:{san:-1}}], special:'restImmune' },
   { n:"五一调休", d:"连上六天班，换三天假。", o:[{ l:"全体结算", ef:{hp:-1,san:-2} }] },
   { n:"鼠鼠我啊", d:"一夜之间，所有人都在自嘲。「鼠鼠我啊，是真的什么都没有。」", special:"lowestAch", o:[{ l:"全体结算", ef:{san:1} }] },
+  { n:"气温骤降", d:"一秒入冬，妈妈喊你穿秋裤。", special:"richCold", o:[{ l:"全体结算", ef:{hp:-1} }] },
 ];
 
 const MILESTONES = [
@@ -3370,6 +3373,7 @@ function doGlobal(p){
     if (card.special === 'restImmune' && q.lastAction === 'rest') e = {};
     if (card.special === 'bigMoneyBonus' && q.money >= 40) e = { money: -6, ach: 0 };
     if (card.special === 'lowestAch' && q.ach === lowestAch) e.san = (e.san || 0) + 2;
+    if (card.special === 'richCold' && q.money >= 60) e.hp = (e.hp || 0) - 1;
 
     let real;
     if (card.o[0].roll){
