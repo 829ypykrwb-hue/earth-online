@@ -3228,7 +3228,11 @@ function showOptions(p, card, type){
     b.innerHTML = `<b>${'ABC'[i]}</b> ${o.l}` + (o.roll
       ? `　<span style="color:#8b9aa8">（掷骰 ${o.at || 4}–6 成功${(o.at || 4) === 5 ? '，仅 1/3 概率' : ''}）</span>`
       : '');
-    b.onclick = () => resolveOption(p, card, o, type);
+    b.onclick = () => {
+      // 防止连点：先禁用全部选项，再结算（结算后回合结束会重绘）
+      elActions.querySelectorAll('.opt').forEach((x) => { x.disabled = true; });
+      resolveOption(p, card, o, type);
+    };
     elActions.appendChild(b);
   });
   renderCenter(`【${card.n}】<br>选择你的做法`);
@@ -4262,12 +4266,12 @@ const RULE_STEPS = [
       <p>棋盘是 <b>24 格环形</b>。第 1 圈＝青年期，第 2 圈＝中年期，<b>两圈卡池不同</b>。</p>
       <table class="rt">
         <tr><th>格子</th><th>占比</th><th>会发生什么</th></tr>
-        <tr><td>📄 事件</td><td>50%</td><td>抽人生事件卡（主要数值来源）</td></tr>
-        <tr><td>💼 机会</td><td>15%</td><td>抽财富／机遇卡</td></tr>
-        <tr><td>☕ 休息</td><td>10%</td><td>健康+1 或 理智+1，但没有成就</td></tr>
-        <tr><td>👥 社交</td><td>10%</td><td>抽人际卡（社牛天赋在这里翻倍）</td></tr>
-        <tr><td>🏥 特殊</td><td>10%</td><td>起点、医院（固定效果）</td></tr>
-        <tr><td>🌐 全局</td><td>5%</td><td>版本更新：<b>全体玩家</b>同时结算</td></tr>
+        <tr><td>📄 事件</td><td>58%</td><td>抽人生事件卡（主要数值来源）</td></tr>
+        <tr><td>💼 机会</td><td>13%</td><td>抽财富／机遇卡</td></tr>
+        <tr><td>☕ 休息</td><td>8%</td><td>健康+1 或 理智+1，但没有成就</td></tr>
+        <tr><td>👥 社交</td><td>8%</td><td>抽人际卡（社牛天赋在这里翻倍）</td></tr>
+        <tr><td>🏥 特殊</td><td>8%</td><td>起点、医院（固定效果）</td></tr>
+        <tr><td>🌐 全局</td><td>4%</td><td>版本更新：<b>全体玩家</b>同时结算</td></tr>
       </table>
       <p>每回合只有三步：<b>掷骰 → 走到格子 → 抽卡选选项</b>。
       卡上有 2–3 个选项，部分选项要掷骰（<b>4–6 成功</b>）。</p>`
