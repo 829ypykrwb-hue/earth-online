@@ -3240,6 +3240,8 @@ function showOptions(p, card, type){
     elActions.appendChild(b);
   });
   renderCenter(`【${card.n}】<br>选择你的做法`);
+  // 刷新氪金面板：重抽按钮依赖 hasPending，抽到卡后才该点亮
+  renderShop();
 }
 
 function showAIChoice(p, card, idx){
